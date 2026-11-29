@@ -12,6 +12,8 @@ export function blocksToText(blocks: Block[]): string {
           return `- ${block.text}`;
         case "entry":
           return `\n${[block.text, block.date].filter(Boolean).join(" | ")}`;
+        case "paragraph":
+          return block.spaced ? `\n${block.text}` : block.text;
         default:
           return block.text;
       }

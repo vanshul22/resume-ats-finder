@@ -1,5 +1,5 @@
 import { yearsCovered } from "../resume/dates";
-import { BULLET_PREFIX, parseResumeText, toLines } from "../resume/parse-text";
+import { BULLET_PREFIX, countWords, parseResumeText, toLines } from "../resume/parse-text";
 import type { Resume } from "../resume/schema";
 import { splitSections } from "../resume/sections";
 import { contentChecks, fitChecks, formatChecks, isQuantified, matchChecks, structureChecks, type Document } from "./checks";
@@ -28,7 +28,7 @@ function buildDocument(text: string, resume: Resume): Document {
   const parsed = [...resume.experience, ...resume.projects].flatMap((e) => e.bullets);
   // Fall back to bullet characters when the parser could not group any entries.
   const bullets = parsed.length >= 3 ? parsed : toLines(text).filter((l) => BULLET_PREFIX.test(l)).map((l) => l.replace(BULLET_PREFIX, ""));
-  return { text, resume, bullets, words: text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length };
+  return { text, resume, bullets, words: countWords(text) };
 }
 
 /** Text where a skill counts as demonstrated: work and project descriptions. */
@@ -120,7 +120,8 @@ export function analyze({ text, signals, target, resume: given }: AnalyzeInput):
     categories,
     fixes,
     keywords,
-    targetLabel: target.mode === "general" ? "General health check" : targetTitle || "Job description",
+    targetLabel: target.mode === "general" ? "a general health check" : targetTitle || "your job description",
+    targetTitle: target.mode === "general" ? "" : targetTitle,
     stats: {
       words: doc.words,
       bullets: doc.bullets.length,

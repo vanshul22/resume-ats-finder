@@ -1,6 +1,7 @@
 import { DATE_RANGE, SINGLE_DATE } from "./dates";
 import { emptyEntry, emptyResume, type Resume, type ResumeEntry } from "./schema";
 import { splitSections } from "./sections";
+import { startsWithAction } from "./verbs";
 
 export const BULLET_PREFIX = /^\s*(?:[•●▪■◦‣⁃∙·➢➤►▶✓✔❖*]|-(?=\s)|–(?=\s)|\d{1,2}[.)](?=\s))\s*/;
 
@@ -16,11 +17,20 @@ const SCHOOL_WORDS = /\b(university|college|institute|school|academy|polytechnic
 const DEGREE_WORDS = /\b(bachelor|master|b\.?tech|m\.?tech|b\.?e\b|b\.?sc|m\.?sc|bca|mca|mba|bba|b\.?com|m\.?com|ph\.?d|doctorate|diploma|associate degree|high school|higher secondary|senior secondary|b\.?a\b|m\.?a\b|llb|mbbs)/i;
 
 export function toLines(text: string): string[] {
-  return text
-    .replace(/\r\n?/g, "\n")
-    .replace(/ /g, " ")
-    .split("\n")
-    .map((line) => line.replace(/\t+/g, "  ").replace(/\s+$/g, ""));
+  return (
+    text
+      .replace(/\r\n?/g, "\n")
+      .replace(/ /g, " ")
+      // Some files place the bullet symbol on its own line, above its text.
+      .replace(/^[ \t]*([•●▪■◦‣➢►✓❖])[ \t]*\n+(?=\S)/gm, "$1 ")
+      .split("\n")
+      .map((line) => line.replace(/\t+/g, "  ").replace(/\s+$/g, ""))
+  );
+}
+
+/** Counts words, ignoring bullet marks and separators. */
+export function countWords(text: string): number {
+  return text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 }
 
 function stripBullet(line: string): string {
@@ -92,7 +102,7 @@ function assignTitleLine(entry: ResumeEntry, parts: string[], kind: "work" | "sc
     .map((p) => p.replace(/^[,;:()\s]+|[,;:(\s]+$/g, "").trim())
     .filter(Boolean);
 
-  const location = pieces.findIndex((p) => /^(remote|hybrid|on-?site)$/i.test(p) || new RegExp(`^${CITY_REGION.source}$`).test(p));
+  const location = pieces.findIndex(isPlace);
   if (location !== -1) entry.location = pieces.splice(location, 1)[0];
 
   const titleWords = kind === "school" ? DEGREE_WORDS : ROLE_WORDS;
@@ -108,6 +118,36 @@ function assignTitleLine(entry: ResumeEntry, parts: string[], kind: "work" | "sc
     entry.title = first.trim();
     entry.organization = rest.join(",").trim();
   }
+  // "Acme Corp, Pune" keeps the employer and moves the city to its own field.
+  if (!entry.location && entry.organization.includes(",")) {
+    const [first, ...rest] = entry.organization.split(",");
+    const tail = rest.join(",").trim();
+    if (!/^(inc|llc|ltd|llp|plc|gmbh|pvt)\b/i.test(tail)) {
+      entry.organization = first.trim();
+      entry.location = tail;
+    }
+  }
+}
+
+const REGION = /,\s*(?:[A-Z]{2}|India|USA|United States|UK|United Kingdom|Canada|Australia|Germany|France|Singapore|UAE|Netherlands|Ireland|Maharashtra|Karnataka|Delhi|Telangana|Tamil Nadu|Gujarat|Haryana|Uttar Pradesh|West Bengal|Rajasthan|Kerala|Punjab|Madhya Pradesh)$/;
+
+/** True when a fragment of an entry heading is only a place. */
+function isPlace(piece: string): boolean {
+  if (/^(remote|hybrid|on-?site)$/i.test(piece)) return true;
+  if (ROLE_WORDS.test(piece) || SCHOOL_WORDS.test(piece) || DEGREE_WORDS.test(piece)) return false;
+  return REGION.test(piece) && new RegExp(`^${CITY_REGION.source}$`).test(piece);
+}
+
+/**
+ * Recognises achievement lines even when the file lost its bullet symbols: long
+ * prose, a full sentence, or a line that opens with an action verb.
+ */
+function isDescription(line: string): boolean {
+  const words = line.split(/\s+/).length;
+  if (words > 14) return true;
+  if (words < 5) return false;
+  const sentence = /\.$/.test(line) && !/\b(ltd|inc|co|llc|corp|pvt)\.$/i.test(line);
+  return sentence || startsWithAction(line);
 }
 
 /**
@@ -117,7 +157,8 @@ function assignTitleLine(entry: ResumeEntry, parts: string[], kind: "work" | "sc
 export function parseEntries(lines: string[], kind: "work" | "school" | "project"): ResumeEntry[] {
   const entries: ResumeEntry[] = [];
   let titleBuffer: string[] = [];
-  let entry: ResumeEntry | null = null;
+  // The cast stops TypeScript narrowing to null, since `open` assigns inside a closure.
+  let entry = null as ResumeEntry | null;
   let hasDate = false;
 
   const flushTitle = () => {
@@ -172,8 +213,7 @@ export function parseEntries(lines: string[], kind: "work" | "school" | "project
       continue;
     }
 
-    const isLongProse = line.split(/\s+/).length > 14;
-    if (isLongProse && entry) {
+    if (isDescription(line) && entry) {
       flushTitle();
       entry.bullets.push(line);
       continue;

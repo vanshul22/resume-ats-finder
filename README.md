@@ -1,36 +1,101 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Redline: ATS resume checker and builder
 
-## Getting Started
+Upload a resume, compare it with a job description or job title, get an explainable score out of 100, then fix it and export an ATS-friendly PDF, Word, text or Markdown file. Everything except the optional Claude features works without any API key.
 
-First, run the development server:
+## What it does
+
+| Area | Details |
+|---|---|
+| Reads | PDF, DOCX, DOC, ODT, RTF, TXT, Markdown, HTML, and photos or scans (text recognition in the browser) |
+| Scores against | A job description, a job title in 11 fields, or no job (general health check) |
+| Explains | Fixes ranked by points, found and missing keywords, a highlighted copy of the resume, and the raw text software extracts |
+| Builds | An editable resume with live score, three layouts, three section orders, A4 or Letter |
+| Exports | PDF, DOCX, TXT, Markdown |
+| With Claude (optional) | Written review, tailoring to a job, cover letter, sharper reading of messy files |
+
+## Run it
+
+Needs Node 22 or newer.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev      # http://localhost:3000
+npm run check    # type check, lint and tests
+npm run build    # production build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+On Windows, open the terminal with an upper-case drive letter (`D:\...`). Vitest fails with "Cannot read properties of undefined (reading 'config')" from `d:\...`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy free on Vercel
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Push this folder to a GitHub repository.
+2. On vercel.com choose **Add New, Project** and import it. The defaults are correct.
+3. Deploy. You get a `your-name.vercel.app` address.
 
-## Learn More
+No database or environment variable is required.
 
-To learn more about Next.js, take a look at the following resources:
+### How it fits the free Hobby plan
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Limit | How the app handles it |
+|---|---|
+| 4.5 MB request body | Files are read in the browser, so nothing large is uploaded. Only `.doc` files (capped at 4 MB) and Claude requests (text only) reach the server. |
+| 300 second function limit | Claude requests time out at 280 seconds. |
+| Function usage | Pages are static. Scoring and exports run on the visitor's device. |
+| Non-commercial use only | Hobby is for personal projects. Move to a paid plan before charging anyone. |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Check current limits at [vercel.com/docs/plans/hobby](https://vercel.com/docs/plans/hobby).
 
-## Deploy on Vercel
+## Turn on Claude
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The Claude API is **not free**. It is billed per use, separately from a Claude.ai subscription. Create a key at [platform.claude.com](https://platform.claude.com/) and set a spend limit there.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**Option A, each visitor uses their own key (recommended).** Open **Claude** in the header and paste the key. It is sent with each request and never stored on the server.
+
+**Option B, your key for people you trust.** Add both variables in Vercel under Settings, Environment Variables (see `.env.example`):
+
+```
+ANTHROPIC_API_KEY=sk-ant-...
+AI_ACCESS_CODE=a long phrase only your friends know
+```
+
+In production the server key is ignored unless an access code is also set, so strangers cannot spend your credit. The built-in rate limit (20 requests per 10 minutes per address) is held in memory and is best-effort only.
+
+The default model is Claude Opus 5.5. The settings dialog also offers Sonnet 5.5 and Haiku 5.5, which cost less.
+
+## How the score works
+
+Each category scores 0 to 100 from named checks; the total is their weighted average.
+
+| Compared with | Keywords | Role fit | Writing | Sections | File |
+|---|---|---|---|---|---|
+| Job description | 45 | 15 | 18 | 12 | 10 |
+| Job title | 40 | 10 | 22 | 16 | 12 |
+| No job | | | 45 | 30 | 25 |
+
+Very low keyword match also caps the total, so a tidy resume from another field cannot score well. There is no universal ATS score: use this one to compare your own drafts.
+
+**To tune the judgement calls, edit [`src/lib/ats/weights.ts`](src/lib/ats/weights.ts).** To add skills or roles, edit [`skills.ts`](src/lib/ats/skills.ts) and [`taxonomy.ts`](src/lib/ats/taxonomy.ts), then run `npm test`.
+
+## Layout
+
+```
+src/lib/extract   file readers (browser)
+src/lib/resume    resume shape and offline parser
+src/lib/ats       keyword matching and scoring
+src/lib/export    PDF, DOCX, text writers from one block list
+src/lib/ai        Claude prompts, schemas, server calls
+src/app/api       three API routes
+src/components    interface
+tests             unit and round-trip tests
+```
+
+## Privacy
+
+Resume text stays in the browser tab and is erased when the tab closes. Score history stores scores and file names only. Data leaves the device when someone uploads a `.doc` file (parsed in memory by the server) or uses a Claude feature (sent to Anthropic). Text recognition for photos downloads its engine from a public CDN; the picture itself stays on the device.
+
+## Known limits
+
+- Reading a resume without Claude is heuristic. Unusual layouts need correction in the editor.
+- PDF export uses standard fonts, which cover Latin scripts. For other scripts, export DOCX.
+- Text recognition is English only and reads the first three pages.
+- Keyword lists are English.

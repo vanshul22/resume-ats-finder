@@ -126,6 +126,7 @@ export function renderPdf(blocks: Block[], template: TemplateId, paper: PaperSiz
         write(block.text, body, { indent: 4.5, prefix: "•" });
         break;
       default:
+        if (block.spaced) space(style.sectionGap);
         font(body);
         write(block.text, body);
     }

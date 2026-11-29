@@ -9,7 +9,7 @@ export type Block =
   | { type: "headline"; text: string }
   | { type: "contact"; text: string }
   | { type: "heading"; text: string }
-  | { type: "paragraph"; text: string }
+  | { type: "paragraph"; text: string; spaced?: boolean }
   | { type: "entry"; text: string; date: string }
   | { type: "meta"; text: string }
   | { type: "bullet"; text: string };
@@ -59,7 +59,7 @@ function section(heading: string, body: Block[]): Block[] {
   return body.length ? [{ type: "heading", text: heading }, ...body] : [];
 }
 
-export function buildBlocks(resume: Resume, sectionOrder: SectionOrder = "experienced"): Block[] {
+function headerBlocks(resume: Resume): Block[] {
   const { contact } = resume;
   const blocks: Block[] = [];
   if (resume.name.trim()) blocks.push({ type: "name", text: resume.name.trim() });
@@ -70,6 +70,25 @@ export function buildBlocks(resume: Resume, sectionOrder: SectionOrder = "experi
     .filter(Boolean)
     .join(" | ");
   if (contactLine) blocks.push({ type: "contact", text: contactLine });
+  return blocks;
+}
+
+/** A cover letter shares the resume's letterhead, so the two look like a set. */
+export function letterBlocks(resume: Resume, letter: string): Block[] {
+  const paragraphs = letter
+    .split(/\n\s*\n/)
+    .flatMap((part) =>
+      part
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((text, index): Block => ({ type: "paragraph", text, spaced: index === 0 })),
+    );
+  return [...headerBlocks(resume), ...paragraphs];
+}
+
+export function buildBlocks(resume: Resume, sectionOrder: SectionOrder = "experienced"): Block[] {
+  const blocks = headerBlocks(resume);
 
   const sections: Record<string, Block[]> = {
     summary: section(

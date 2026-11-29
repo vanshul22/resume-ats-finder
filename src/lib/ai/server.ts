@@ -73,13 +73,17 @@ export async function runTask<T extends AiTask>(task: T, request: AiRequest<T>, 
     ? {}
     : { betas: ["server-side-fallback-2026-07-01" as const], fallbacks: "default" as const };
 
+  // Send the schema without the SDK's parser. It would throw on a refused or
+  // cut-off reply before the stop reason below could explain what happened.
+  const { type, schema: jsonSchema } = zodOutputFormat(schema);
+
   const message = await client.beta.messages
     .stream({
       model: request.model,
       max_tokens: 32_000,
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: userPrompt(task, request) }],
-      output_config: { effort: EFFORT[task], format: zodOutputFormat(schema) },
+      output_config: { effort: EFFORT[task], format: { type, schema: jsonSchema } },
       ...fallback,
     })
     .finalMessage();

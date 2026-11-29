@@ -1,5 +1,5 @@
 import { SKILLS, type Skill } from "./skills";
-import { findRole, matchRole } from "./taxonomy";
+import { findRole, matchRole, titleTokens } from "./taxonomy";
 import type { Keyword, KeywordResult, Target } from "./types";
 import { LISTED_ONLY_CREDIT } from "./weights";
 
@@ -101,10 +101,18 @@ function frequencyBoost(count: number): number {
   return 1 + 0.2 * Math.min(Math.max(count - 1, 0), 3);
 }
 
+/** Blanks out recognised skills so their fragments are not reported twice. */
+function withoutSkills(text: string): string {
+  return SKILLS.reduce(
+    (rest, skill) => skillPatterns(skill).reduce((value, pattern) => value.replace(pattern, " . "), rest),
+    text,
+  );
+}
+
 function extraTerms(lines: JdLine[], known: Keyword[]): Keyword[] {
-  const full = stripLinks(lines.map((l) => l.text).join("\n"));
-  const covered = (term: string) =>
-    known.some((k) => countMatches(term, k.patterns) > 0) || SKILLS.some((s) => countMatches(term, skillPatterns(s)) > 0);
+  const cleaned = lines.map((line) => withoutSkills(stripLinks(line.text)));
+  const full = cleaned.join("\n");
+  const covered = (term: string) => known.some((k) => countMatches(term, k.patterns) > 0);
   const results = new Map<string, number>();
 
   // Product and tool names usually carry unusual casing: "NetSuite", "SOC2".
@@ -115,13 +123,16 @@ function extraTerms(lines: JdLine[], known: Keyword[]): Keyword[] {
 
   // Two-word phrases the posting repeats are usually domain vocabulary.
   const phrases = new Map<string, number>();
-  for (const line of lines) {
-    const words = line.text.toLowerCase().split(/[^a-z0-9+#-]+/);
-    for (let i = 0; i < words.length - 1; i++) {
-      const [a, b] = [words[i], words[i + 1]];
-      if (a.length < 3 || b.length < 3 || STOPWORDS.has(a) || STOPWORDS.has(b) || /^\d/.test(a)) continue;
-      const phrase = `${a} ${b}`;
-      phrases.set(phrase, (phrases.get(phrase) ?? 0) + 1);
+  for (const line of cleaned) {
+    // Phrases never span punctuation, which also keeps removed skills apart.
+    for (const clause of line.toLowerCase().split(/[.,;:()|/]+/)) {
+    const words = clause.split(/[^a-z0-9+#-]+/).filter(Boolean);
+      for (let i = 0; i < words.length - 1; i++) {
+        const [a, b] = [words[i], words[i + 1]];
+        if (a.length < 3 || b.length < 3 || STOPWORDS.has(a) || STOPWORDS.has(b) || /^\d/.test(a)) continue;
+        const phrase = `${a} ${b}`;
+        phrases.set(phrase, (phrases.get(phrase) ?? 0) + 1);
+      }
     }
   }
   for (const [phrase, count] of phrases) {
@@ -141,11 +152,25 @@ function extraTerms(lines: JdLine[], known: Keyword[]): Keyword[] {
     }));
 }
 
+let lastDescription: { key: string; keywords: Keyword[] } | null = null;
+
+/**
+ * Reading a posting is the slow part of scoring, and the editor re-scores on
+ * every keystroke while the posting stays the same, so the last result is kept.
+ */
 export function keywordsFromDescription(description: string, jobTitle = ""): Keyword[] {
+  const key = JSON.stringify([jobTitle, description]);
+  if (lastDescription?.key !== key) lastDescription = { key, keywords: readKeywords(description, jobTitle) };
+  return lastDescription.keywords;
+}
+
+function readKeywords(description: string, jobTitle: string): Keyword[] {
   const lines = readDescription(description);
   const required = stripLinks(lines.filter((l) => !l.preferred).map((l) => l.text).join("\n"));
   const preferred = stripLinks(lines.filter((l) => l.preferred).map((l) => l.text).join("\n"));
-  const title = jobTitle || lines[0]?.text.slice(0, 90) || "";
+  // Only a short opening line is a heading. A sentence there is not a title.
+  const opening = lines[0]?.text ?? "";
+  const title = jobTitle || (opening.split(/\s+/).length <= 7 && !/[.:,]/.test(opening) ? opening : "");
 
   const keywords: Keyword[] = [];
   for (const skill of SKILLS) {
@@ -160,7 +185,11 @@ export function keywordsFromDescription(description: string, jobTitle = ""): Key
       (countMatches(title, patterns) ? 1.4 : 1);
     keywords.push({ term: skill.name, kind: skill.kind, weight, required: inRequired > 0, patterns });
   }
-  keywords.push(...extraTerms(lines, keywords));
+  // The job title has its own check, so it is not also a missing phrase.
+  const titleWords = new Set(titleTokens(title));
+  keywords.push(
+    ...extraTerms(lines, keywords).filter((k) => !titleTokens(k.term).every((word) => titleWords.has(word))),
+  );
   return keywords.sort((a, b) => b.weight - a.weight);
 }
 

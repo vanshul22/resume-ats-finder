@@ -10,8 +10,9 @@ export async function POST(request: Request, context: RouteContext<"/api/ai/[tas
     const { task } = await context.params;
     if (!Object.hasOwn(requestSchemas, task)) throw new HttpError(404, "Unknown AI task.");
 
-    const apiKey = resolveApiKey(request.headers);
+    // Counted before the key check, so guessing the access code is limited too.
     rateLimit(request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local");
+    const apiKey = resolveApiKey(request.headers);
 
     const raw = await request.text();
     if (raw.length > MAX_BODY_BYTES) throw new HttpError(413, "That is too much text to send.");

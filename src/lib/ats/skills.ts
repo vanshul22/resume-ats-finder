@@ -59,7 +59,7 @@ export const SKILLS: Skill[] = [
   ...define("hard", [
     "JavaScript|JS|ECMAScript|ES6", "TypeScript", "Python", "Java", "C++|CPP", "C#|C Sharp", "PHP", "Ruby",
     "Rust", "Swift", "Kotlin", "Scala", "Dart", "SQL", "HTML|HTML5", "CSS|CSS3", "Bash|Shell scripting|Shell script",
-    "REST APIs|REST API|RESTful|RESTful APIs|REST", "GraphQL", "gRPC", "Microservices|Microservice architecture",
+    "REST APIs|REST API|RESTful|RESTful APIs", "GraphQL", "gRPC", "Microservices|Microservice architecture",
     "System Design|Distributed Systems", "Data Structures|Data Structures and Algorithms|DSA|Algorithms",
     "Object-Oriented Programming|OOP|OOPs|Object Oriented", "API Design|API Development",
     "Unit Testing|Unit Tests", "Integration Testing", "Test Automation|Automation Testing|Automated Testing",
@@ -172,7 +172,7 @@ export const SKILLS: Skill[] = [
 
   // People and operations
   ...define("hard", [
-    "Recruitment|Recruiting|Talent Acquisition|Hiring", "Sourcing|Candidate Sourcing", "Interviewing",
+    "Recruitment|Recruiting|Talent Acquisition", "Sourcing|Candidate Sourcing", "Interviewing",
     "Employee Engagement", "Employee Relations", "Performance Management", "HR Policies|HR Operations",
     "Compensation and Benefits|Compensation & Benefits", "Training and Development|Learning and Development",
     "HRIS", "Labor Law|Labour Law|Employment Law", "Supply Chain|Supply Chain Management",

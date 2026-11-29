@@ -12,7 +12,7 @@ export function markupToText(root: Element): string {
   };
   const block = /^(p|div|h[1-6]|li|tr|ul|ol|table|section|article|header|footer|br|text:p|text:h|text:list-item|table:table-row)$/i;
 
-  const visit = (node: Node, inList: boolean) => {
+  const visit = (node: Node) => {
     if (node.nodeType === 3) {
       current += node.nodeValue ?? "";
       return;
@@ -28,17 +28,17 @@ export function markupToText(root: Element): string {
     if (isItem) current = "• ";
     for (const child of Array.from(element.childNodes)) {
       // A paragraph inside a list item must stay on the bullet's own line.
-      if (inList && child.nodeType === 1 && /^(p|text:p)$/i.test(child.nodeName)) {
-        for (const inner of Array.from(child.childNodes)) visit(inner, false);
+      if (isItem && child.nodeType === 1 && /^(p|text:p)$/i.test(child.nodeName)) {
+        for (const inner of Array.from(child.childNodes)) visit(inner);
       } else {
-        visit(child, isItem);
+        visit(child);
       }
     }
     if (tag === "td" || tag === "th") current += "   ";
     if (isBlock) flush();
   };
 
-  visit(root, false);
+  visit(root);
   flush();
   return lines.join("\n");
 }

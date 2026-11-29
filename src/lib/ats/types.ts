@@ -94,7 +94,10 @@ export interface Report {
   categories: CategoryResult[];
   fixes: Fix[];
   keywords: KeywordResult[];
+  /** Reads naturally after "Scored for". */
   targetLabel: string;
+  /** The job title being scored against, or empty when there is none. */
+  targetTitle: string;
   stats: {
     words: number;
     bullets: number;

@@ -47,7 +47,10 @@ export function buildDocx(blocks: Block[], template: TemplateId, paper: PaperSiz
       case "bullet":
         return new Paragraph({ numbering: { reference: "bullets", level: 0 }, children: [new TextRun(block.text)] });
       default:
-        return new Paragraph({ children: [new TextRun(block.text)] });
+        return new Paragraph({
+          spacing: block.spaced ? { before: style.sectionGap * 20 } : undefined,
+          children: [new TextRun(block.text)],
+        });
     }
   });
 
