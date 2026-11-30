@@ -2,6 +2,12 @@
 
 Upload a resume, compare it with a job description or job title, get an explainable score out of 100, then fix it and export an ATS-friendly PDF, Word, text or Markdown file. Everything except the optional Claude features works without any API key.
 
+**Live app: [resume-ats-finder-one.vercel.app](https://resume-ats-finder-one.vercel.app)**
+
+**New here? Read [How to use Redline](HOW_TO_USE.md).**
+
+Built with Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, pdf.js, Mammoth, Tesseract.js and the Anthropic SDK. Tested with Vitest. Hosted on Vercel.
+
 ## What it does
 
 | Area | Details |
@@ -89,9 +95,21 @@ src/components    interface
 tests             unit and round-trip tests
 ```
 
-## Privacy
+## Privacy and your API key
 
-Resume text stays in the browser tab and is erased when the tab closes. Score history stores scores and file names only. Data leaves the device when someone uploads a `.doc` file (parsed in memory by the server) or uses a Claude feature (sent to Anthropic). Text recognition for photos downloads its engine from a public CDN; the picture itself stays on the device.
+There is no database. Nothing a visitor types or uploads is saved on the server.
+
+| Data | Where it lives |
+|---|---|
+| Resume text and job description | The browser tab only. Erased when the tab closes. |
+| Score history | The browser. Scores and file names only. |
+| Claude API key | Memory only, gone on reload. With **Remember on this device** ticked, the browser's local storage, unencrypted. |
+
+Data leaves the device in two cases: uploading an old `.doc` file (parsed in memory by the server) and using a Claude feature. For Claude, the key and resume text pass through this app's server to Anthropic. The server uses the key for that one request and does not store or log it.
+
+Whoever runs a deployment could change the code to read keys, so enter a key only on a deployment you trust. Use a separate key with a spend limit, and revoke it if in doubt.
+
+Text recognition for photos downloads its engine from a public CDN; the picture itself stays on the device.
 
 ## Known limits
 
