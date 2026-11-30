@@ -5,6 +5,8 @@ export interface Extraction {
   text: string;
   /** What a simple left-to-right parser would read, when that differs. */
   parserText?: string;
+  /** Addresses behind clickable words, which plain text extraction cannot see. */
+  links?: string[];
   signals: FormatSignals;
 }
 

@@ -16,6 +16,20 @@ const ROLE_WORDS = /\b(engineer|developer|manager|analyst|designer|consultant|in
 const SCHOOL_WORDS = /\b(university|college|institute|school|academy|polytechnic|vidyalaya|iit|nit|iiit)\b/i;
 const DEGREE_WORDS = /\b(bachelor|master|b\.?tech|m\.?tech|b\.?e\b|b\.?sc|m\.?sc|bca|mca|mba|bba|b\.?com|m\.?com|ph\.?d|doctorate|diploma|associate degree|high school|higher secondary|senior secondary|b\.?a\b|m\.?a\b|llb|mbbs)/i;
 
+const COMPANY_SUFFIX = /\b(ltd|inc|co|llc|corp|pvt)\.$/i;
+
+type EntryKind = "work" | "school" | "project";
+
+/** Fills profile addresses that the file only held behind clickable words. */
+export function withLinks(resume: Resume, links: string[] = []): Resume {
+  const find = (pattern: RegExp) => links.find((link) => pattern.test(link))?.replace(/^https?:\/\/(?:www\.)?|\/$/g, "") ?? "";
+  const { contact } = resume;
+  return {
+    ...resume,
+    contact: { ...contact, linkedin: contact.linkedin || find(LINKEDIN), github: contact.github || find(/github\.com\/[^/]+\/?$/i) },
+  };
+}
+
 export function toLines(text: string): string[] {
   return (
     text
@@ -60,7 +74,7 @@ function parseHeader(header: string[], whole: string, resume: Resume): string[] 
 
   const leftovers: string[] = [];
   const fragments = header
-    .flatMap((line) => line.split(/\s*[|•·●♦]\s*|\s{3,}/))
+    .flatMap((line) => line.split(/\s*[|•·●♦⋄◇◆∙▪]\s*|\s{3,}/))
     .map((part) => part.trim())
     .filter(Boolean);
 
@@ -96,7 +110,7 @@ function parseHeader(header: string[], whole: string, resume: Resume): string[] 
 }
 
 /** Splits "Senior Engineer at Acme, Pune" into its parts. */
-function assignTitleLine(entry: ResumeEntry, parts: string[], kind: "work" | "school") {
+function assignTitleLine(entry: ResumeEntry, parts: string[], kind: EntryKind) {
   const pieces = parts
     .flatMap((part) => part.split(/\s*[|•·]\s*|\s+[–—-]\s+|\s+at\s+|\s{2,}/))
     .map((p) => p.replace(/^[,;:()\s]+|[,;:(\s]+$/g, "").trim())
@@ -119,7 +133,8 @@ function assignTitleLine(entry: ResumeEntry, parts: string[], kind: "work" | "sc
     entry.organization = rest.join(",").trim();
   }
   // "Acme Corp, Pune" keeps the employer and moves the city to its own field.
-  if (!entry.location && entry.organization.includes(",")) {
+  // Projects are skipped: their commas usually list technologies.
+  if (kind !== "project" && !entry.location && entry.organization.includes(",")) {
     const [first, ...rest] = entry.organization.split(",");
     const tail = rest.join(",").trim();
     if (!/^(inc|llc|ltd|llp|plc|gmbh|pvt)\b/i.test(tail)) {
@@ -138,6 +153,15 @@ function isPlace(piece: string): boolean {
   return REGION.test(piece) && new RegExp(`^${CITY_REGION.source}$`).test(piece);
 }
 
+/** True when a line is the rest of the bullet above it, wrapped by the layout. */
+function continues(bullet: string, line: string): boolean {
+  if (/^[a-z(]/.test(line)) return true;
+  if (/[.!?:]$/.test(bullet) || ROLE_WORDS.test(line)) return false;
+  const words = line.split(/\s+/).length;
+  // A long line, or the short tail of a sentence such as "30%."
+  return words > 6 || (/[.!?]$/.test(line) && !COMPANY_SUFFIX.test(line));
+}
+
 /**
  * Recognises achievement lines even when the file lost its bullet symbols: long
  * prose, a full sentence, or a line that opens with an action verb.
@@ -146,7 +170,7 @@ function isDescription(line: string): boolean {
   const words = line.split(/\s+/).length;
   if (words > 14) return true;
   if (words < 5) return false;
-  const sentence = /\.$/.test(line) && !/\b(ltd|inc|co|llc|corp|pvt)\.$/i.test(line);
+  const sentence = /\.$/.test(line) && !COMPANY_SUFFIX.test(line);
   return sentence || startsWithAction(line);
 }
 
@@ -154,7 +178,7 @@ function isDescription(line: string): boolean {
  * Groups the lines of a section into entries. A line holding a date, or a short
  * non-bullet line following bullets, starts the next entry.
  */
-export function parseEntries(lines: string[], kind: "work" | "school" | "project"): ResumeEntry[] {
+export function parseEntries(lines: string[], kind: EntryKind): ResumeEntry[] {
   const entries: ResumeEntry[] = [];
   let titleBuffer: string[] = [];
   // The cast stops TypeScript narrowing to null, since `open` assigns inside a closure.
@@ -163,7 +187,7 @@ export function parseEntries(lines: string[], kind: "work" | "school" | "project
 
   const flushTitle = () => {
     if (!entry || !titleBuffer.length) return;
-    assignTitleLine(entry, titleBuffer, kind === "school" ? "school" : "work");
+    assignTitleLine(entry, titleBuffer, kind);
     titleBuffer = [];
   };
   const open = () => {
@@ -189,8 +213,7 @@ export function parseEntries(lines: string[], kind: "work" | "school" | "project
     const dated = range ?? (line.length < 110 ? single : null);
 
     const last: string | undefined = entry?.bullets.at(-1);
-    const wrapped = last !== undefined && !dated && (/^[a-z(]/.test(line) || !/[.!?:]$/.test(last) && line.split(/\s+/).length > 6 && !ROLE_WORDS.test(line));
-    if (wrapped) {
+    if (last !== undefined && !dated && continues(last, line)) {
       entry!.bullets[entry!.bullets.length - 1] = `${last} ${line}`;
       continue;
     }

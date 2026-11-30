@@ -8,7 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { analyze } from "@/lib/ats/analyze";
 import { plainSignals } from "@/lib/ats/types";
 import { buildBlocks } from "@/lib/export/blocks";
-import { parseResumeText } from "@/lib/resume/parse-text";
+import { parseResumeText, withLinks } from "@/lib/resume/parse-text";
 import { emptyResume, type Resume } from "@/lib/resume/schema";
 import { resumeToText } from "@/lib/resume/to-text";
 import { useSettings, useWorkspace } from "@/lib/store";
@@ -23,7 +23,7 @@ export function BuildWorkspace() {
   const { file, draft, checked, target, setDraft } = useWorkspace();
 
   useEffect(() => {
-    if (file && !draft) setDraft(parseResumeText(file.text));
+    if (file && !draft) setDraft(withLinks(parseResumeText(file.text), file.links));
   }, [file, draft, setDraft]);
 
   if (!draft) {

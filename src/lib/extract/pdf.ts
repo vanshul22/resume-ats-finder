@@ -1,6 +1,6 @@
 import { plainSignals } from "../ats/types";
 import { recognise, type Progress } from "./ocr";
-import { findColumnGutter, readAcross, readColumns, type TextItem } from "./pdf-layout";
+import { findColumnGutter, readAcross, readColumns, toTextItems } from "./pdf-layout";
 import type { Extraction } from "./types";
 
 const MAX_PAGES = 10;
@@ -22,16 +22,16 @@ export async function extractPdf(data: ArrayBuffer, onProgress: Progress): Promi
     const across: string[] = [];
     let multiColumn = false;
     let imageCount = 0;
+    const links = new Set<string>();
 
     for (let number = 1; number <= pageTotal; number++) {
       onProgress(`Reading page ${number} of ${pageTotal}`);
       const page = await document.getPage(number);
       const content = await page.getTextContent();
-      const items: TextItem[] = content.items.flatMap((item) =>
-        "str" in item
-          ? [{ text: item.str, x: item.transform[4], y: item.transform[5], width: item.width, height: item.height || Math.abs(item.transform[3]) }]
-          : [],
-      );
+      const items = toTextItems(content.items);
+      for (const annotation of (await page.getAnnotations()) as { url?: string }[]) {
+        if (annotation.url) links.add(annotation.url);
+      }
       const straight = readAcross(items);
       const gutter = findColumnGutter(items, page.getViewport({ scale: 1 }).width);
       multiColumn ||= gutter !== null;
@@ -64,6 +64,7 @@ export async function extractPdf(data: ArrayBuffer, onProgress: Progress): Promi
     return {
       text,
       parserText: multiColumn ? across.join("\n\n").trim() : undefined,
+      links: [...links],
       signals: {
         ...plainSignals("pdf"),
         pageCount: document.numPages,

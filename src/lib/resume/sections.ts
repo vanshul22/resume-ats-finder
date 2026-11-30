@@ -88,12 +88,24 @@ export interface SectionedText {
   sections: TextSection[];
 }
 
+/**
+ * Some layouts put headings in a left margin, so the extracted line reads
+ * "EXPERIENCE   Software Developer". Those become two lines.
+ */
+function separateMarginHeadings(lines: string[]): string[] {
+  return lines.flatMap((line) => {
+    const parts = line.match(/^\s*(\S.*?)\s{3,}(\S.*)$/);
+    // Capitals only, so a sentence that happens to start "Skills" is left alone.
+    return parts && parts[1] === parts[1].toUpperCase() && detectHeading(parts[1]) ? [parts[1], parts[2]] : [line];
+  });
+}
+
 export function splitSections(lines: string[]): SectionedText {
   const header: string[] = [];
   const sections: TextSection[] = [];
   let current: TextSection | null = null;
 
-  for (const line of lines) {
+  for (const line of separateMarginHeadings(lines)) {
     const key = detectHeading(line);
     if (key) {
       current = { key, heading: line.trim().replace(/[:\s]+$/, ""), lines: [] };

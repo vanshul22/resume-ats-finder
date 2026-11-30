@@ -51,5 +51,6 @@
   },
   "engines": {
     "node": ">=22"
-  }
+  },
+  "description": "ATS resume checker and builder: score a resume against a job, fix it, and export an ATS-friendly PDF or Word file."
 }
